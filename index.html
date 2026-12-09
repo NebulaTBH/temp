@@ -106,8 +106,8 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
 // ==UserScript==
 // @name         Global Admin Panel
 // @namespace    https://tampermonkey.net/
-// @version      3.0
-// @description  Global utility panel with calculator and MyInstants soundboard
+// @version      4.0
+// @description  Global admin panel with calculator and MyInstants soundboard
 // @match        *://*/*
 // @grant        GM_xmlhttpRequest
 // @connect      www.myinstants.com
@@ -122,9 +122,10 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     if (document.getElementById('global-admin-panel')) return;
 
     const $ = id => document.getElementById(id);
+    const BASE = 'https://www.myinstants.com';
 
     // =========================
-    // PANEL DESIGN
+    // STYLES
     // =========================
 
     const style = document.createElement('style');
@@ -215,6 +216,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     #admin-status {
         color:#55dd88;
         font-size:11px;
+        overflow-wrap:anywhere;
     }
 
     .admin-small {
@@ -224,6 +226,10 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     `;
 
     document.head.appendChild(style);
+
+    // =========================
+    // PANEL
+    // =========================
 
     const panel = document.createElement('div');
     panel.id = 'global-admin-panel';
@@ -251,9 +257,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
 
         <div class="admin-section">
           <b>⬛ SCREEN OVERLAY</b>
-          <p class="admin-small">
-            Cover the webpage with a solid color.
-          </p>
+          <p class="admin-small">Solid color webpage overlay.</p>
           <button id="admin-black">BLACK SCREEN</button>
           <button id="admin-white">WHITE SCREEN</button>
           <button id="admin-stop">RESTORE SCREEN</button>
@@ -272,7 +276,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
           <div id="admin-sounds">Loading sounds...</div>
 
           <p class="admin-small">
-            Sound source: MyInstants.com
+            Audio powered by MyInstants
           </p>
         </div>
 
@@ -337,7 +341,6 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
         }
 
         overlay.style.background = color;
-        overlay.style.display = 'block';
 
         clearTimeout(showOverlay.timer);
         showOverlay.timer = setTimeout(stopOverlay, 10000);
@@ -354,67 +357,139 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     $('admin-stop').onclick = stopOverlay;
 
     // =========================
-    // MYINSTANTS SOUNDBOARD
+    // AUDIO PLAYER
     // =========================
 
     let currentAudio = null;
-    let requestNumber = 0;
-
-    const BASE = 'https://www.myinstants.com';
+    let currentObjectURL = null;
+    let audioRequest = 0;
 
     function stopSound() {
+        audioRequest++;
+
         if (currentAudio) {
             currentAudio.pause();
-            currentAudio.currentTime = 0;
+            currentAudio.removeAttribute('src');
+            currentAudio.load();
             currentAudio = null;
         }
+
+        if (currentObjectURL) {
+            URL.revokeObjectURL(currentObjectURL);
+            currentObjectURL = null;
+        }
+
+        $('admin-status').textContent = '● SOUND STOPPED';
     }
 
     $('admin-stop-sound').onclick = stopSound;
 
-    function playSound(url) {
+    function playSound(url, button) {
         stopSound();
 
-        currentAudio = new Audio(url);
-        currentAudio.volume = 0.8;
+        const thisRequest = audioRequest;
 
-        const audio = currentAudio;
+        $('admin-status').textContent = '● DOWNLOADING AUDIO...';
 
-        audio.onended = () => {
-            if (currentAudio === audio) currentAudio = null;
-        };
+        if (button) button.textContent = '⏳ Loading...';
 
-        audio.onerror = () => {
-            if (currentAudio === audio) {
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url: url,
+            responseType: 'blob',
+
+            onload(response) {
+                if (thisRequest !== audioRequest) return;
+
+                if (response.status !== 200 ||
+                    !response.response ||
+                    response.response.size === 0) {
+                    $('admin-status').textContent =
+                        '● DOWNLOAD FAILED: HTTP ' + response.status;
+
+                    if (button) button.textContent = '▶ Retry sound';
+                    return;
+                }
+
+                const blob = response.response;
+
+                const objectURL = URL.createObjectURL(
+                    new Blob([blob], {
+                        type: 'audio/mpeg'
+                    })
+                );
+
+                currentObjectURL = objectURL;
+
+                const audio = new Audio();
+
+                currentAudio = audio;
+                audio.preload = 'auto';
+                audio.volume = 0.8;
+                audio.src = objectURL;
+
+                audio.onended = () => {
+                    if (currentAudio !== audio) return;
+
+                    audio.pause();
+                    URL.revokeObjectURL(objectURL);
+
+                    currentAudio = null;
+                    currentObjectURL = null;
+
+                    $('admin-status').textContent =
+                        '● AUDIO FINISHED';
+                };
+
+                audio.onerror = () => {
+                    if (currentAudio !== audio) return;
+
+                    $('admin-status').textContent =
+                        '● INVALID AUDIO FILE';
+
+                    URL.revokeObjectURL(objectURL);
+                    currentAudio = null;
+                    currentObjectURL = null;
+                };
+
+                audio.play().then(() => {
+                    $('admin-status').textContent =
+                        '● PLAYING SOUND';
+                    if (button) button.textContent = '▶ Playing';
+                }).catch(error => {
+                    console.error(error);
+
+                    $('admin-status').textContent =
+                        '● PLAY ERROR: ' + error.name;
+
+                    URL.revokeObjectURL(objectURL);
+                    currentAudio = null;
+                    currentObjectURL = null;
+                });
+            },
+
+            onerror() {
+                if (thisRequest !== audioRequest) return;
+
                 $('admin-status').textContent =
-                    '● AUDIO ERROR - CHECK SOUND URL';
-                currentAudio = null;
+                    '● AUDIO DOWNLOAD FAILED';
+
+                if (button) button.textContent = '▶ Retry sound';
             }
-        };
-
-        audio.play().then(() => {
-            $('admin-status').textContent =
-                '● PLAYING MYINSTANTS SOUND';
-        }).catch(error => {
-            console.error('MyInstants playback error:', error);
-
-            $('admin-status').textContent =
-                '● PLAYBACK FAILED: ' + error.name;
         });
     }
 
     // =========================
-    // FETCH OFFICIAL MYINSTANTS
+    // MYINSTANTS SEARCH
     // =========================
 
+    let searchRequest = 0;
+
     function fetchSounds(query = '') {
-        const id = ++requestNumber;
+        const request = ++searchRequest;
 
-        $('admin-sounds').textContent =
-            'Fetching MyInstants sounds...';
-
-        $('admin-status').textContent =
-            '● CONNECTING TO MYINSTANTS';
+        $('admin-sounds').textContent = 'Loading sounds...';
+        $('admin-status').textContent = '● CONNECTING TO MYINSTANTS';
 
         const url = query
             ? BASE + '/en/search/?page=1&name=' +
@@ -424,17 +499,13 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
         GM_xmlhttpRequest({
             method: 'GET',
             url: url,
-            headers: {
-                'Accept': 'text/html'
-            },
 
             onload(response) {
-                if (id !== requestNumber) return;
+                if (request !== searchRequest) return;
 
                 if (response.status !== 200) {
                     $('admin-sounds').textContent =
-                        'MyInstants returned HTTP ' +
-                        response.status;
+                        'MyInstants HTTP ' + response.status;
                     return;
                 }
 
@@ -446,25 +517,31 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
                 const results = [];
                 const seen = new Set();
 
-                // Read sound buttons from official page HTML.
                 doc.querySelectorAll(
-                    '.instant .small-button, .small-button'
+                    '.instant button.small-button, button.small-button'
                 ).forEach(button => {
                     const onclick =
                         button.getAttribute('onclick') || '';
 
+                    // Extract the FIRST argument of play().
                     const match = onclick.match(
-                        /play\s*\(\s*['"]([^'"]+)['"]/
+                        /play\s*\(\s*(['"])(.*?)\1/
                     );
 
                     if (!match) return;
 
-                    const audioURL = new URL(
-                        match[1],
-                        BASE
-                    ).href;
+                    let audioURL;
 
-                    if (!/\/media\/sounds\//i.test(audioURL)) {
+                    try {
+                        audioURL = new URL(
+                            match[2].replace(/&amp;/g, '&'),
+                            BASE
+                        ).href;
+                    } catch {
+                        return;
+                    }
+
+                    if (!/\/media\/sounds\/.+\.(mp3|ogg|wav|m4a)(?:$|\?)/i.test(audioURL)) {
                         return;
                     }
 
@@ -474,12 +551,12 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
                     const instant = button.closest('.instant');
 
                     const nameElement = instant?.querySelector(
-                        '.instant-link, a'
+                        '.instant-link'
                     );
 
                     const name = (
                         nameElement?.textContent ||
-                        button.textContent ||
+                        button.getAttribute('title') ||
                         'MyInstants Sound'
                     ).trim();
 
@@ -489,34 +566,31 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
                     });
                 });
 
-                renderSounds(results, id);
+                renderSounds(results, request);
             },
 
             onerror() {
-                if (id !== requestNumber) return;
+                if (request !== searchRequest) return;
 
                 $('admin-sounds').textContent =
-                    'Connection failed. Check Tampermonkey permissions.';
-
-                $('admin-status').textContent =
-                    '● CONNECTION ERROR';
+                    'Could not connect to MyInstants.';
             }
         });
     }
 
     // =========================
-    // DISPLAY SOUND BUTTONS
+    // SOUND BUTTONS
     // =========================
 
-    function renderSounds(results, id) {
-        if (id !== requestNumber) return;
+    function renderSounds(results, request) {
+        if (request !== searchRequest) return;
 
         const container = $('admin-sounds');
         container.replaceChildren();
 
         if (!results.length) {
             container.textContent =
-                'No sounds detected. MyInstants may have changed its page layout.';
+                'No sounds found. Try another search.';
             return;
         }
 
@@ -526,7 +600,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
             button.textContent = '▶ ' + sound.name;
 
             button.onclick = () => {
-                playSound(sound.url);
+                playSound(sound.url, button);
             };
 
             container.appendChild(button);
@@ -536,19 +610,12 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
             '● LOADED ' + results.length + ' SOUNDS';
     }
 
-    // =========================
-    // SEARCH
-    // =========================
-
     $('admin-search-btn').onclick = () => {
-        const query = $('admin-search').value.trim();
-        fetchSounds(query);
+        fetchSounds($('admin-search').value.trim());
     };
 
     $('admin-search').addEventListener('keydown', e => {
-        if (e.key === 'Enter') {
-            $('admin-search-btn').click();
-        }
+        if (e.key === 'Enter') $('admin-search-btn').click();
     });
 
     $('admin-trending').onclick = () => {
@@ -557,7 +624,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     };
 
     // =========================
-    // DRAGGABLE PANEL
+    // DRAGGING
     // =========================
 
     let dragging = false;
@@ -598,7 +665,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     });
 
     // =========================
-    // MINIMIZE AND CLOSE
+    // MINIMIZE / CLOSE
     // =========================
 
     $('admin-min').onclick = () => {
@@ -613,7 +680,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     };
 
     // =========================
-    // STARTUP
+    // START
     // =========================
 
     fetchSounds('');
@@ -631,7 +698,7 @@ const SCRIPTS = [
     name: "TamperMonkey Admin Panel",
     lang: "javascript",
     ext: "user.js",
-    desc: "Tampermonkey userscript (v3.0): a draggable panel with a calculator, screen overlay, and MyInstants soundboard. Copy it, then paste into a new Tampermonkey script.",
+    desc: "Tampermonkey userscript (v4.0): a draggable panel with a calculator, screen overlay, and MyInstants soundboard. Copy it, then paste into a new Tampermonkey script.",
     code: document.getElementById("src-1").textContent.replace(/^\n/, "")
   },
   {
