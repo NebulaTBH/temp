@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Script Hub</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070a14; --panel:rgba(14,20,38,.78); --ink:#e8eeff; --muted:#7f8db3; --line:rgba(120,150,255,.18);
+  --a:#00f0ff; --b:#ff3d9a; --c:#b6ff3c; --code:#050810; --glow:0 0 24px rgba(0,240,255,.35);
+  --k:#ff3d9a; --s:#b6ff3c; --n:#ffb347; --cm:#5a6a94; --f:#00f0ff;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    color-scheme:light;
+    --bg:#eef1fb; --panel:rgba(255,255,255,.82); --ink:#10173a; --muted:#5a6690; --line:rgba(40,70,200,.2);
+    --a:#0057ff; --b:#d6004f; --c:#0a8f3c; --code:#10173a; --glow:0 0 24px rgba(0,87,255,.25);
+    --k:#ff6fae; --s:#8be04a; --n:#ffb347; --cm:#7e8cb8; --f:#4de3ff;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:40px 20px 56px}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+h1{font-size:clamp(2.8rem,9vw,6rem);line-height:.95;margin:0;font-weight:800;letter-spacing:-.04em;position:relative;display:inline-block}
+h1 .g{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+h1:hover::before,h1:hover::after{content:attr(data-t);position:absolute;left:0;top:0;mix-blend-mode:screen;animation:glitch .35s steps(2) infinite}
+h1:hover::before{color:var(--a);transform:translate(-3px,0);clip-path:inset(0 0 55% 0)}
+h1:hover::after{color:var(--b);transform:translate(3px,0);clip-path:inset(55% 0 0 0)}
+@keyframes glitch{50%{transform:translate(2px,-1px)}}
+.tag{color:var(--muted);margin:14px 0 22px;font-size:.9rem;min-height:1.4em}
+.tag i{display:inline-block;width:.55em;height:1.1em;background:var(--a);vertical-align:-.2em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.stat{border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(8px);border-radius:999px;padding:6px 14px;font-size:.78rem;color:var(--muted)}
+.stat b{color:var(--a);font-weight:700}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+@media(max-width:780px){.layout{grid-template-columns:1fr}}
+.side,.view{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px}
+.side{padding:12px}
+.search{position:relative}
+.search input{width:100%;padding:12px 40px 12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--code);color:#e8eeff;font:inherit;font-family:"JetBrains Mono",monospace;font-size:.85rem}
+.search kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:1px solid var(--line);border-radius:5px;padding:0 6px;font:500 .72rem "JetBrains Mono",monospace;color:var(--muted)}
+input:focus,button:focus-visible{outline:2px solid var(--a);outline-offset:2px;box-shadow:var(--glow)}
+.list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:58vh;overflow:auto}
+.item{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.item:hover{background:rgba(120,150,255,.09);transform:translateX(3px)}
+.item[aria-current=true]{background:linear-gradient(90deg,rgba(0,240,255,.16),transparent);border-left-color:var(--a);box-shadow:inset 0 0 0 1px var(--line)}
+.item b{display:block;font-weight:600}
+.item small{color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:.72rem}
+.view{padding:22px;min-height:360px;position:relative;overflow:hidden}
+.view::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--a),var(--b),var(--c));}
+.view h2{margin:0;font-size:1.9rem;letter-spacing:-.02em}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{font:500 .72rem "JetBrains Mono",monospace;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--a)}
+.desc{color:var(--muted);margin:6px 0 14px;max-width:70ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button.act{background:linear-gradient(135deg,var(--a),var(--b));color:#050810;border:0;border-radius:9px;padding:9px 16px;font:700 .85rem "JetBrains Mono",monospace;cursor:pointer;transition:transform .15s,box-shadow .15s}
+button.act:hover{transform:translateY(-2px);box-shadow:var(--glow)}
+button.act.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.act.alt:hover{border-color:var(--a)}
+.code[hidden]{display:none}
+.code{display:grid;grid-template-columns:auto 1fr;background:var(--code);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:58vh;font:400 .84rem/1.6 "JetBrains Mono",monospace;color:#dbe4ff}
+.ln{padding:14px 10px 14px 14px;text-align:right;color:#4a5a86;user-select:none;border-right:1px solid var(--line);white-space:pre;position:sticky;left:0;background:var(--code)}
+pre{margin:0;padding:14px;white-space:pre;tab-size:2}
+.wrapon pre{white-space:pre-wrap;word-break:break-word}
+.k{color:var(--k)}.s{color:var(--s)}.n{color:var(--n)}.c{color:var(--cm);font-style:italic}.f{color:var(--f)}
+.empty{padding:40px 12px;text-align:center;color:var(--muted)}
+.empty .big{font:700 2.4rem "JetBrains Mono",monospace;color:var(--a);text-shadow:var(--glow);margin-bottom:8px}
+.empty strong{display:block;color:var(--ink);font-size:1.15rem;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--a);color:#050810;font:700 .85rem "JetBrains Mono",monospace;padding:9px 18px;border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:30;box-shadow:var(--glow)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+#boot{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#boot pre{font:500 .85rem/1.7 "JetBrains Mono",monospace;color:var(--a);padding:0;min-width:min(90vw,420px)}
+#boot.off{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#boot{display:none}}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="boot" aria-hidden="true"><pre id="bootlog"></pre></div>
+<div class="wrap">
+  <h1 data-t="SCRIPT HUB"><span class="g">SCRIPT</span> HUB</h1>
+  <p class="tag mono"><span id="typed"></span><i></i></p>
+  <div class="stats mono">
+    <span class="stat"><b id="sN">0</b> scripts</span>
+    <span class="stat"><b id="sL">0</b> lines</span>
+    <span class="stat">owner-only uploads</span>
+    <span class="stat"><b>/</b> search · <b>j</b>/<b>k</b> browse · <b>c</b> copy</span>
+  </div>
+  <div class="layout">
+    <aside class="side">
+      <div class="search"><input type="search" id="q" placeholder="search the hub..." aria-label="Search scripts" autocomplete="off"><kbd>/</kbd></div>
+      <ul class="list" id="list"></ul>
+    </aside>
+    <main class="view" id="view"></main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="text/plain" id="src-1">
+// ==UserScript==
+// @name         Global Admin Panel
+// @namespace    https://tampermonkey.net/
+// @version      2.0
+// @description  Global admin panel with calculator and MyInstants soundboard
+// @match        *://*/*
+// @grant        GM_xmlhttpRequest
+// @connect      myinstants.com
+// @connect      www.myinstants.com
+// @run-at       document-idle
+// ==/UserScript==
+
+(() => {
+    'use strict';
+
+    if (window.top !== window.self) return;
+    if (document.getElementById('global-admin-panel')) return;
+
+    const $ = id => document.getElementById(id);
+
+    // =========================
+    // PANEL DESIGN
+    // =========================
+
+    const style = document.createElement('style');
+    style.textContent = `
+    #global-admin-panel {
+        position:fixed;
+        top:80px;
+        right:25px;
+        width:330px;
+        max-height:80vh;
+        overflow:auto;
+        background:#111;
+        color:white;
+        z-index:2147483645;
+        border:1px solid #555;
+        border-radius:12px;
+        font:14px Arial,sans-serif;
+        box-shadow:0 8px 30px #0009;
+    }
+
+    #admin-head {
+        background:#242424;
+        padding:13px;
+        cursor:move;
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        font-weight:bold;
+        position:sticky;
+        top:0;
+    }
+
+    #admin-content {padding:12px}
+
+    #global-admin-panel button {
+        background:#303030;
+        color:white;
+        border:1px solid #555;
+        padding:8px;
+        border-radius:6px;
+        cursor:pointer;
+        margin:3px;
+    }
+
+    #global-admin-panel button:hover {
+        background:#505050;
+    }
+
+    #global-admin-panel input {
+        background:#222;
+        color:white;
+        border:1px solid #555;
+        padding:10px;
+        border-radius:6px;
+        box-sizing:border-box;
+        width:100%;
+        margin:6px 0;
+    }
+
+    .admin-section {
+        border-top:1px solid #444;
+        padding:12px 0;
+    }
+
+    #admin-display {
+        background:#080808;
+        padding:12px;
+        text-align:right;
+        font-size:22px;
+        margin:5px 0;
+        border-radius:6px;
+        overflow:hidden;
+    }
+
+    #admin-sounds {
+        max-height:240px;
+        overflow-y:auto;
+        margin-top:8px;
+    }
+
+    #admin-sounds button {
+        display:block;
+        width:100%;
+        text-align:left;
+        margin:5px 0;
+    }
+
+    #admin-status {
+        color:#55dd88;
+        font-size:11px;
+    }
+
+    .admin-small {
+        color:#aaa;
+        font-size:11px;
+    }
+    `;
+
+    document.head.appendChild(style);
+
+    const panel = document.createElement('div');
+    panel.id = 'global-admin-panel';
+
+    panel.innerHTML = `
+      <div id="admin-head">
+        <span>⚡ GLOBAL ADMIN PANEL</span>
+        <span>
+          <button id="admin-min">_</button>
+          <button id="admin-close">×</button>
+        </span>
+      </div>
+
+      <div id="admin-content">
+
+        <div id="admin-status">● SYSTEM ONLINE</div>
+
+        <div class="admin-section">
+          <b>🧮 CALCULATOR</b>
+          <div id="admin-display">0</div>
+          <input id="admin-calc" placeholder="Example: 25 * 4">
+          <button id="admin-equal">CALCULATE</button>
+          <button id="admin-clear">CLEAR</button>
+        </div>
+
+        <div class="admin-section">
+          <b>⬛ SCREEN OVERLAY</b>
+          <p class="admin-small">
+            Cover the webpage with a solid color.
+          </p>
+          <button id="admin-black">BLACK SCREEN</button>
+          <button id="admin-white">WHITE SCREEN</button>
+          <button id="admin-stop">RESTORE SCREEN</button>
+        </div>
+
+        <div class="admin-section">
+          <b>🔊 MYINSTANTS SOUNDBOARD</b>
+
+          <input id="admin-search"
+                 placeholder="Search MyInstants sounds...">
+
+          <button id="admin-search-btn">SEARCH</button>
+          <button id="admin-trending">TRENDING US</button>
+          <button id="admin-stop-sound">■ STOP SOUND</button>
+
+          <div id="admin-sounds">
+            Loading sounds...
+          </div>
+
+          <p class="admin-small">
+            Powered by MyInstants.
+          </p>
+        </div>
+
+      </div>
+    `;
+
+    document.body.appendChild(panel);
+
+    // =========================
+    // CALCULATOR
+    // =========================
+
+    $('admin-equal').onclick = () => {
+        const expression = $('admin-calc').value.trim();
+
+        if (!expression ||
+            !/^[\d+\-*/().%\s]+$/.test(expression)) {
+            $('admin-display').textContent = 'Invalid input';
+            return;
+        }
+
+        try {
+            const result = Function(
+                '"use strict";return (' + expression + ')'
+            )();
+
+            $('admin-display').textContent =
+                Number.isFinite(result) ? result : 'Error';
+
+        } catch {
+            $('admin-display').textContent = 'Error';
+        }
+    };
+
+    $('admin-calc').addEventListener('keydown', e => {
+        if (e.key === 'Enter') $('admin-equal').click();
+    });
+
+    $('admin-clear').onclick = () => {
+        $('admin-calc').value = '';
+        $('admin-display').textContent = '0';
+    };
+
+    // =========================
+    // SCREEN OVERLAY
+    // =========================
+
+    let overlay = null;
+
+    function showOverlay(color) {
+        if (!overlay) {
+            overlay = document.createElement('div');
+
+            overlay.style.cssText = `
+                position:fixed;
+                inset:0;
+                z-index:2147483644;
+                pointer-events:none;
+            `;
+
+            document.body.appendChild(overlay);
+        }
+
+        overlay.style.background = color;
+        overlay.style.display = 'block';
+
+        clearTimeout(showOverlay.timer);
+
+        // Automatic restoration after 10 seconds.
+        showOverlay.timer = setTimeout(stopOverlay, 10000);
+    }
+
+    function stopOverlay() {
+        clearTimeout(showOverlay.timer);
+        overlay?.remove();
+        overlay = null;
+    }
+
+    $('admin-black').onclick = () => showOverlay('#000');
+    $('admin-white').onclick = () => showOverlay('#fff');
+    $('admin-stop').onclick = stopOverlay;
+
+    // =========================
+    // MYINSTANTS SOUNDBOARD
+    // =========================
+
+    let currentAudio = null;
+    let requestNumber = 0;
+
+    const API = 'https://www.myinstants.com/api/v1/';
+
+    function apiRequest(url, callback) {
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url,
+            headers: {
+                'Accept': 'application/json'
+            },
+
+            onload(response) {
+                if (response.status < 200 ||
+                    response.status >= 300) {
+                    callback(null);
+                    return;
+                }
+
+                try {
+                    callback(JSON.parse(response.responseText));
+                } catch {
+                    callback(null);
+                }
+            },
+
+            onerror() {
+                callback(null);
+            }
+        });
+    }
+
+    function getItems(data) {
+        if (Array.isArray(data)) return data;
+
+        if (!data) return [];
+
+        return data.results ||
+               data.instants ||
+               data.items ||
+               data.data ||
+               [];
+    }
+
+    function findAudio(item) {
+        const candidates = [
+            item.sound,
+            item.audio,
+            item.file,
+            item.mp3,
+            item.sound_url,
+            item.audio_url,
+            item.url
+        ];
+
+        for (const candidate of candidates) {
+            if (typeof candidate !== 'string') continue;
+
+            if (/\.mp3|\.ogg|\.wav|\.m4a|\/media\/sounds\//i.test(candidate)) {
+                try {
+                    return new URL(
+                        candidate,
+                        'https://www.myinstants.com'
+                    ).href;
+                } catch {}
+            }
+        }
+
+        return null;
+    }
+
+    function playSound(url) {
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        }
+
+        currentAudio = new Audio(url);
+        currentAudio.volume = 0.8;
+
+        currentAudio.play().catch(() => {
+            $('admin-status').textContent =
+                '● AUDIO PLAYBACK FAILED';
+        });
+
+        currentAudio.onended = () => {
+            currentAudio = null;
+        };
+    }
+
+    function stopSound() {
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+            currentAudio = null;
+        }
+    }
+
+    $('admin-stop-sound').onclick = stopSound;
+
+    // Retrieve an individual sound page if the API
+    // doesn't include its direct audio URL.
+    function getSoundPage(item, callback) {
+        const page = item.url ||
+            item.page ||
+            item.instant_url ||
+            (item.slug
+                ? '/en/instant/' + item.slug + '/'
+                : null);
+
+        if (!page) {
+            callback(null);
+            return;
+        }
+
+        const pageURL = new URL(
+            page,
+            'https://www.myinstants.com'
+        ).href;
+
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url: pageURL,
+
+            onload(response) {
+                const match = response.responseText.match(
+                    /(?:https?:)?\/\/[^"' ]*\/media\/sounds\/[^"' ]+|\/media\/sounds\/[^"' ]+/i
+                );
+
+                if (match) {
+                    callback(new URL(
+                        match[0],
+                        'https://www.myinstants.com'
+                    ).href);
+                } else {
+                    callback(null);
+                }
+            },
+
+            onerror() {
+                callback(null);
+            }
+        });
+    }
+
+    function renderSounds(items, requestId) {
+        if (requestId !== requestNumber) return;
+
+        const container = $('admin-sounds');
+        container.replaceChildren();
+
+        if (!items.length) {
+            container.textContent =
+                'No sounds found. Try another search.';
+            return;
+        }
+
+        items.slice(0, 25).forEach(item => {
+            const name = item.name ||
+                         item.title ||
+                         item.slug ||
+                         'MyInstants Sound';
+
+            const button = document.createElement('button');
+            button.textContent = '▶ ' + name;
+
+            const audioURL = findAudio(item);
+
+            if (audioURL) {
+                button.onclick = () => playSound(audioURL);
+            } else {
+                button.onclick = () => {
+                    button.textContent = 'Loading audio...';
+
+                    getSoundPage(item, url => {
+                        if (url) {
+                            button.textContent = '▶ ' + name;
+                            button.onclick = () => playSound(url);
+                            playSound(url);
+                        } else {
+                            button.textContent =
+                                'Audio unavailable: ' + name;
+                        }
+                    });
+                };
+            }
+
+            container.appendChild(button);
+        });
+    }
+
+    function loadSounds(query = '') {
+        const requestId = ++requestNumber;
+
+        $('admin-sounds').textContent = 'Loading MyInstants...';
+        $('admin-status').textContent = '● CONNECTING TO MYINSTANTS';
+
+        let url = API + 'instants/?page=1';
+
+        if (query) {
+            url += '&name=' + encodeURIComponent(query);
+        }
+
+        apiRequest(url, data => {
+            if (requestId !== requestNumber) return;
+
+            if (!data) {
+                $('admin-sounds').textContent =
+                    'MyInstants API unavailable. Try again later.';
+                $('admin-status').textContent =
+                    '● CONNECTION FAILED';
+                return;
+            }
+
+            const items = getItems(data);
+
+            renderSounds(items, requestId);
+
+            $('admin-status').textContent =
+                '● MYINSTANTS CONNECTED';
+        });
+    }
+
+    $('admin-search-btn').onclick = () => {
+        loadSounds($('admin-search').value.trim());
+    };
+
+    $('admin-search').addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+            $('admin-search-btn').click();
+        }
+    });
+
+    $('admin-trending').onclick = () => {
+        loadSounds('');
+    };
+
+    // =========================
+    // DRAGGABLE PANEL
+    // =========================
+
+    let dragging = false;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    $('admin-head').addEventListener('pointerdown', e => {
+        if (e.target.tagName === 'BUTTON') return;
+
+        dragging = true;
+
+        const rect = panel.getBoundingClientRect();
+
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+
+        $('admin-head').setPointerCapture(e.pointerId);
+    });
+
+    $('admin-head').addEventListener('pointermove', e => {
+        if (!dragging) return;
+
+        panel.style.left =
+            Math.max(0, e.clientX - offsetX) + 'px';
+
+        panel.style.top =
+            Math.max(0, e.clientY - offsetY) + 'px';
+
+        panel.style.right = 'auto';
+    });
+
+    $('admin-head').addEventListener('pointerup', () => {
+        dragging = false;
+    });
+
+    $('admin-head').addEventListener('pointercancel', () => {
+        dragging = false;
+    });
+
+    // =========================
+    // MINIMIZE AND CLOSE
+    // =========================
+
+    $('admin-min').onclick = () => {
+        $('admin-content').hidden =
+            !$('admin-content').hidden;
+    };
+
+    $('admin-close').onclick = () => {
+        stopSound();
+        stopOverlay();
+        panel.remove();
+    };
+
+    // =========================
+    // STARTUP
+    // =========================
+
+    loadSounds('');
+
+})();
+</script>
+<script>
+/* ------------------------------------------------------------------
+   SCRIPTS: the only place scripts live. Visitors have no upload
+   control. The owner sends scripts to Claude, who adds them here.
+   Entry: { name, lang, ext, desc, code }
+------------------------------------------------------------------- */
+const SCRIPTS = [
+  {
+    name: "TamperMonkey Admin Panel",
+    lang: "javascript",
+    ext: "user.js",
+    desc: "Tampermonkey userscript: a draggable panel with a calculator, screen overlay, and MyInstants soundboard. Copy it, then paste into a new Tampermonkey script.",
+    code: document.getElementById("src-1").textContent.replace(/^\n/, "")
+  },
+  {
+    name: "Website List",
+    lang: "text",
+    ext: "txt",
+    desc: "A list of websites.",
+    code: "Lunacy.lat\nSteezyStunter.com\nSofloGames.com"
+  }
+];
+
+const $ = id => document.getElementById(id);
+let current = 0, filter = "", wrapOn = false, shownIdx = -1;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- boot + typing ---------- */
+(function(){
+  const lines = ["> booting script_hub...","> mounting vault ........ ok","> uploads: owner only ... locked","> "+SCRIPTS.length+" script(s) indexed","> ready."];
+  const log = $("bootlog"), boot = $("boot");
+  const fin = () => { boot.classList.add("off"); type("// your private script vault. read, copy, ship."); };
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){ type("// your private script vault. read, copy, ship."); return; }
+  let i = 0;
+  (function next(){ if(i < lines.length){ log.textContent += lines[i++] + "\n"; setTimeout(next, 260); } else setTimeout(fin, 350); })();
+  function type(t){ const el = $("typed"); let j = 0; (function s(){ el.textContent = t.slice(0, ++j); if(j < t.length) setTimeout(s, 28); })(); }
+})();
+
+/* ---------- animated background ---------- */
+(function(){
+  const cv = $("fx"), cx = cv.getContext("2d"); let W,H,pts=[],mx=-999,my=-999;
+  function size(){ W = cv.width = innerWidth; H = cv.height = innerHeight; pts = Array.from({length:Math.min(90,Math.floor(W*H/16000))},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35})); }
+  addEventListener("resize",size); addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY});
+  size();
+  function frame(){
+    cx.clearRect(0,0,W,H);
+    const a = css("--a"), b = css("--b");
+    for(const p of pts){
+      p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>W)p.vx*=-1; if(p.y<0||p.y>H)p.vy*=-1;
+      const dm = Math.hypot(p.x-mx,p.y-my);
+      cx.fillStyle = dm<160 ? b : a; cx.globalAlpha = dm<160 ? .9 : .45;
+      cx.beginPath(); cx.arc(p.x,p.y,dm<160?2.2:1.4,0,7); cx.fill();
+      if(dm<160){ cx.strokeStyle=b; cx.globalAlpha=.35*(1-dm/160); cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(mx,my); cx.stroke(); }
+    }
+    for(let i=0;i<pts.length;i++) for(let j=i+1;j<pts.length;j++){
+      const d = Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y);
+      if(d<110){ cx.strokeStyle=a; cx.globalAlpha=.16*(1-d/110); cx.beginPath(); cx.moveTo(pts[i].x,pts[i].y); cx.lineTo(pts[j].x,pts[j].y); cx.stroke(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  if(!matchMedia("(prefers-reduced-motion:reduce)").matches) frame();
+})();
+
+/* ---------- syntax highlighting ---------- */
+const KW = "function|const|let|var|return|if|else|elif|for|while|do|in|of|import|from|export|class|def|async|await|try|catch|except|finally|new|this|self|true|false|null|None|True|False|echo|fi|then|done|case|esac|local|print|require|throw|switch|break|continue|lambda|with|as|pass|yield|public|private|static|void|int|string";
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function highlight(code, lang){
+  const hash = /^(python|py|bash|sh|shell|zsh|ruby|rb|powershell|ps1|yaml|yml|perl|r)$/i.test(lang||"");
+  const cm = hash ? "#.*" : "\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/";
+  const re = new RegExp("("+cm+")|(\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'|`(?:\\\\.|[^`\\\\])*`)|\\b(\\d+\\.?\\d*)\\b|\\b("+KW+")\\b|\\b([A-Za-z_]\\w*)(?=\\()","g");
+  let out="", last=0, m;
+  while((m = re.exec(code))){
+    out += esc(code.slice(last,m.index));
+    const cls = m[1]?"c":m[2]?"s":m[3]?"n":m[4]?"k":"f";
+    out += '<span class="'+cls+'">'+esc(m[0])+'</span>'; last = re.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("on"),1500); }
+
+function copyCur(){
+  const s = SCRIPTS[current]; if(!s) return;
+  navigator.clipboard.writeText(s.code).then(()=>toast("copied to clipboard"),()=>toast("press Ctrl/Cmd+C to copy"));
+}
+
+function renderList(){
+  const ul=$("list"); ul.innerHTML="";
+  const m = SCRIPTS.map((s,i)=>({s,i})).filter(({s})=>(s.name+" "+(s.desc||"")+" "+(s.lang||"")).toLowerCase().includes(filter));
+  if(!m.length){ const li=document.createElement("li"); li.className="empty mono"; li.textContent = SCRIPTS.length ? "no matches" : "vault is empty"; ul.appendChild(li); return; }
+  m.forEach(({s,i})=>{
+    const li=document.createElement("li"), b=document.createElement("button");
+    b.className="item"; b.type="button"; if(i===current) b.setAttribute("aria-current","true");
+    const n=document.createElement("b"); n.textContent=s.name;
+    const l=document.createElement("small"); l.textContent=(s.lang||"script")+" · "+s.code.split("\n").length+" lines";
+    b.append(n,l); b.onclick=()=>{current=i;renderList();renderView();};
+    li.appendChild(b); ul.appendChild(li);
+  });
+}
+
+function renderView(){
+  const v=$("view"); v.innerHTML="";
+  const s=SCRIPTS[current];
+  if(!s){ v.innerHTML='<div class="empty"><div class="big">&gt;_</div><strong>No scripts yet</strong>Send a script to Claude and it will show up here.</div>'; return; }
+  const lines=s.code.split("\n");
+  v.innerHTML='<h2></h2><div class="meta"></div><p class="desc"></p><div class="bar"></div><div class="code'+(wrapOn?' wrapon':'')+'"'+(shownIdx===current?'':' hidden')+'><div class="ln"></div><pre><code></code></pre></div>';
+  v.querySelector("h2").textContent=s.name;
+  v.querySelector(".desc").textContent=s.desc||"";
+  const meta=v.querySelector(".meta");
+  [s.lang||"script", lines.length+" lines", new Blob([s.code]).size+" bytes"].forEach(t=>{const c=document.createElement("span");c.className="chip";c.textContent=t;meta.appendChild(c);});
+  const bar=v.querySelector(".bar");
+  const mk=(t,alt,fn)=>{const b=document.createElement("button");b.type="button";b.className="act"+(alt?" alt":"");b.textContent=t;b.onclick=fn;bar.appendChild(b);return b;};
+  const showing = shownIdx===current;
+  mk(showing?"hide script":"show script",false,()=>{shownIdx = showing ? -1 : current; renderView();});
+  mk("copy",true,copyCur);
+  mk("download",true,()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s.code],{type:"text/plain"}));a.download=s.name.replace(/[^\w.-]+/g,"_")+(s.ext?"."+s.ext:"");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast("downloading");});
+  if(showing) mk("wrap lines",true,()=>{wrapOn=!wrapOn;v.querySelector(".code").classList.toggle("wrapon",wrapOn);});
+  v.querySelector(".ln").textContent=lines.map((_,i)=>i+1).join("\n");
+  v.querySelector("code").innerHTML=highlight(s.code,s.lang);
+}
+
+$("q").addEventListener("input",e=>{filter=e.target.value.trim().toLowerCase();renderList();});
+addEventListener("keydown",e=>{
+  const typing = e.target.tagName==="INPUT";
+  if(e.key==="/" && !typing){ e.preventDefault(); $("q").focus(); return; }
+  if(e.key==="Escape"){ $("q").blur(); return; }
+  if(typing || e.metaKey || e.ctrlKey || !SCRIPTS.length) return;
+  if(e.key==="j"){ current=(current+1)%SCRIPTS.length; renderList(); renderView(); }
+  if(e.key==="k"){ current=(current-1+SCRIPTS.length)%SCRIPTS.length; renderList(); renderView(); }
+  if(e.key==="c"){ copyCur(); }
+});
+
+$("sN").textContent=SCRIPTS.length;
+$("sL").textContent=SCRIPTS.reduce((a,s)=>a+s.code.split("\n").length,0);
+renderList(); renderView();
+</script>
+</body>
+</html>
