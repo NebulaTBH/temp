@@ -106,12 +106,12 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
 // ==UserScript==
 // @name         Global Admin Panel
 // @namespace    https://tampermonkey.net/
-// @version      2.0
-// @description  Global admin panel with calculator and MyInstants soundboard
+// @version      3.0
+// @description  Global utility panel with calculator and MyInstants soundboard
 // @match        *://*/*
 // @grant        GM_xmlhttpRequest
-// @connect      myinstants.com
 // @connect      www.myinstants.com
+// @connect      myinstants.com
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -128,6 +128,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     // =========================
 
     const style = document.createElement('style');
+
     style.textContent = `
     #global-admin-panel {
         position:fixed;
@@ -196,7 +197,6 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
         font-size:22px;
         margin:5px 0;
         border-radius:6px;
-        overflow:hidden;
     }
 
     #admin-sounds {
@@ -263,18 +263,16 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
           <b>🔊 MYINSTANTS SOUNDBOARD</b>
 
           <input id="admin-search"
-                 placeholder="Search MyInstants sounds...">
+                 placeholder="Search MyInstants...">
 
           <button id="admin-search-btn">SEARCH</button>
           <button id="admin-trending">TRENDING US</button>
           <button id="admin-stop-sound">■ STOP SOUND</button>
 
-          <div id="admin-sounds">
-            Loading sounds...
-          </div>
+          <div id="admin-sounds">Loading sounds...</div>
 
           <p class="admin-small">
-            Powered by MyInstants.
+            Sound source: MyInstants.com
           </p>
         </div>
 
@@ -342,8 +340,6 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
         overlay.style.display = 'block';
 
         clearTimeout(showOverlay.timer);
-
-        // Automatic restoration after 10 seconds.
         showOverlay.timer = setTimeout(stopOverlay, 10000);
     }
 
@@ -364,93 +360,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     let currentAudio = null;
     let requestNumber = 0;
 
-    const API = 'https://www.myinstants.com/api/v1/';
-
-    function apiRequest(url, callback) {
-        GM_xmlhttpRequest({
-            method: 'GET',
-            url,
-            headers: {
-                'Accept': 'application/json'
-            },
-
-            onload(response) {
-                if (response.status < 200 ||
-                    response.status >= 300) {
-                    callback(null);
-                    return;
-                }
-
-                try {
-                    callback(JSON.parse(response.responseText));
-                } catch {
-                    callback(null);
-                }
-            },
-
-            onerror() {
-                callback(null);
-            }
-        });
-    }
-
-    function getItems(data) {
-        if (Array.isArray(data)) return data;
-
-        if (!data) return [];
-
-        return data.results ||
-               data.instants ||
-               data.items ||
-               data.data ||
-               [];
-    }
-
-    function findAudio(item) {
-        const candidates = [
-            item.sound,
-            item.audio,
-            item.file,
-            item.mp3,
-            item.sound_url,
-            item.audio_url,
-            item.url
-        ];
-
-        for (const candidate of candidates) {
-            if (typeof candidate !== 'string') continue;
-
-            if (/\.mp3|\.ogg|\.wav|\.m4a|\/media\/sounds\//i.test(candidate)) {
-                try {
-                    return new URL(
-                        candidate,
-                        'https://www.myinstants.com'
-                    ).href;
-                } catch {}
-            }
-        }
-
-        return null;
-    }
-
-    function playSound(url) {
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio.currentTime = 0;
-        }
-
-        currentAudio = new Audio(url);
-        currentAudio.volume = 0.8;
-
-        currentAudio.play().catch(() => {
-            $('admin-status').textContent =
-                '● AUDIO PLAYBACK FAILED';
-        });
-
-        currentAudio.onended = () => {
-            currentAudio = null;
-        };
-    }
+    const BASE = 'https://www.myinstants.com';
 
     function stopSound() {
         if (currentAudio) {
@@ -462,131 +372,177 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
 
     $('admin-stop-sound').onclick = stopSound;
 
-    // Retrieve an individual sound page if the API
-    // doesn't include its direct audio URL.
-    function getSoundPage(item, callback) {
-        const page = item.url ||
-            item.page ||
-            item.instant_url ||
-            (item.slug
-                ? '/en/instant/' + item.slug + '/'
-                : null);
+    function playSound(url) {
+        stopSound();
 
-        if (!page) {
-            callback(null);
-            return;
-        }
+        currentAudio = new Audio(url);
+        currentAudio.volume = 0.8;
 
-        const pageURL = new URL(
-            page,
-            'https://www.myinstants.com'
-        ).href;
+        const audio = currentAudio;
+
+        audio.onended = () => {
+            if (currentAudio === audio) currentAudio = null;
+        };
+
+        audio.onerror = () => {
+            if (currentAudio === audio) {
+                $('admin-status').textContent =
+                    '● AUDIO ERROR - CHECK SOUND URL';
+                currentAudio = null;
+            }
+        };
+
+        audio.play().then(() => {
+            $('admin-status').textContent =
+                '● PLAYING MYINSTANTS SOUND';
+        }).catch(error => {
+            console.error('MyInstants playback error:', error);
+
+            $('admin-status').textContent =
+                '● PLAYBACK FAILED: ' + error.name;
+        });
+    }
+
+    // =========================
+    // FETCH OFFICIAL MYINSTANTS
+    // =========================
+
+    function fetchSounds(query = '') {
+        const id = ++requestNumber;
+
+        $('admin-sounds').textContent =
+            'Fetching MyInstants sounds...';
+
+        $('admin-status').textContent =
+            '● CONNECTING TO MYINSTANTS';
+
+        const url = query
+            ? BASE + '/en/search/?page=1&name=' +
+              encodeURIComponent(query)
+            : BASE + '/en/index/us/';
 
         GM_xmlhttpRequest({
             method: 'GET',
-            url: pageURL,
+            url: url,
+            headers: {
+                'Accept': 'text/html'
+            },
 
             onload(response) {
-                const match = response.responseText.match(
-                    /(?:https?:)?\/\/[^"' ]*\/media\/sounds\/[^"' ]+|\/media\/sounds\/[^"' ]+/i
+                if (id !== requestNumber) return;
+
+                if (response.status !== 200) {
+                    $('admin-sounds').textContent =
+                        'MyInstants returned HTTP ' +
+                        response.status;
+                    return;
+                }
+
+                const doc = new DOMParser().parseFromString(
+                    response.responseText,
+                    'text/html'
                 );
 
-                if (match) {
-                    callback(new URL(
-                        match[0],
-                        'https://www.myinstants.com'
-                    ).href);
-                } else {
-                    callback(null);
-                }
+                const results = [];
+                const seen = new Set();
+
+                // Read sound buttons from official page HTML.
+                doc.querySelectorAll(
+                    '.instant .small-button, .small-button'
+                ).forEach(button => {
+                    const onclick =
+                        button.getAttribute('onclick') || '';
+
+                    const match = onclick.match(
+                        /play\s*\(\s*['"]([^'"]+)['"]/
+                    );
+
+                    if (!match) return;
+
+                    const audioURL = new URL(
+                        match[1],
+                        BASE
+                    ).href;
+
+                    if (!/\/media\/sounds\//i.test(audioURL)) {
+                        return;
+                    }
+
+                    if (seen.has(audioURL)) return;
+                    seen.add(audioURL);
+
+                    const instant = button.closest('.instant');
+
+                    const nameElement = instant?.querySelector(
+                        '.instant-link, a'
+                    );
+
+                    const name = (
+                        nameElement?.textContent ||
+                        button.textContent ||
+                        'MyInstants Sound'
+                    ).trim();
+
+                    results.push({
+                        name,
+                        url: audioURL
+                    });
+                });
+
+                renderSounds(results, id);
             },
 
             onerror() {
-                callback(null);
+                if (id !== requestNumber) return;
+
+                $('admin-sounds').textContent =
+                    'Connection failed. Check Tampermonkey permissions.';
+
+                $('admin-status').textContent =
+                    '● CONNECTION ERROR';
             }
         });
     }
 
-    function renderSounds(items, requestId) {
-        if (requestId !== requestNumber) return;
+    // =========================
+    // DISPLAY SOUND BUTTONS
+    // =========================
+
+    function renderSounds(results, id) {
+        if (id !== requestNumber) return;
 
         const container = $('admin-sounds');
         container.replaceChildren();
 
-        if (!items.length) {
+        if (!results.length) {
             container.textContent =
-                'No sounds found. Try another search.';
+                'No sounds detected. MyInstants may have changed its page layout.';
             return;
         }
 
-        items.slice(0, 25).forEach(item => {
-            const name = item.name ||
-                         item.title ||
-                         item.slug ||
-                         'MyInstants Sound';
-
+        results.forEach(sound => {
             const button = document.createElement('button');
-            button.textContent = '▶ ' + name;
 
-            const audioURL = findAudio(item);
+            button.textContent = '▶ ' + sound.name;
 
-            if (audioURL) {
-                button.onclick = () => playSound(audioURL);
-            } else {
-                button.onclick = () => {
-                    button.textContent = 'Loading audio...';
-
-                    getSoundPage(item, url => {
-                        if (url) {
-                            button.textContent = '▶ ' + name;
-                            button.onclick = () => playSound(url);
-                            playSound(url);
-                        } else {
-                            button.textContent =
-                                'Audio unavailable: ' + name;
-                        }
-                    });
-                };
-            }
+            button.onclick = () => {
+                playSound(sound.url);
+            };
 
             container.appendChild(button);
         });
+
+        $('admin-status').textContent =
+            '● LOADED ' + results.length + ' SOUNDS';
     }
 
-    function loadSounds(query = '') {
-        const requestId = ++requestNumber;
-
-        $('admin-sounds').textContent = 'Loading MyInstants...';
-        $('admin-status').textContent = '● CONNECTING TO MYINSTANTS';
-
-        let url = API + 'instants/?page=1';
-
-        if (query) {
-            url += '&name=' + encodeURIComponent(query);
-        }
-
-        apiRequest(url, data => {
-            if (requestId !== requestNumber) return;
-
-            if (!data) {
-                $('admin-sounds').textContent =
-                    'MyInstants API unavailable. Try again later.';
-                $('admin-status').textContent =
-                    '● CONNECTION FAILED';
-                return;
-            }
-
-            const items = getItems(data);
-
-            renderSounds(items, requestId);
-
-            $('admin-status').textContent =
-                '● MYINSTANTS CONNECTED';
-        });
-    }
+    // =========================
+    // SEARCH
+    // =========================
 
     $('admin-search-btn').onclick = () => {
-        loadSounds($('admin-search').value.trim());
+        const query = $('admin-search').value.trim();
+        fetchSounds(query);
     };
 
     $('admin-search').addEventListener('keydown', e => {
@@ -596,7 +552,8 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     });
 
     $('admin-trending').onclick = () => {
-        loadSounds('');
+        $('admin-search').value = '';
+        fetchSounds('');
     };
 
     // =========================
@@ -659,7 +616,7 @@ pre{margin:0;padding:14px;white-space:pre;tab-size:2}
     // STARTUP
     // =========================
 
-    loadSounds('');
+    fetchSounds('');
 
 })();
 </script>
@@ -674,7 +631,7 @@ const SCRIPTS = [
     name: "TamperMonkey Admin Panel",
     lang: "javascript",
     ext: "user.js",
-    desc: "Tampermonkey userscript: a draggable panel with a calculator, screen overlay, and MyInstants soundboard. Copy it, then paste into a new Tampermonkey script.",
+    desc: "Tampermonkey userscript (v3.0): a draggable panel with a calculator, screen overlay, and MyInstants soundboard. Copy it, then paste into a new Tampermonkey script.",
     code: document.getElementById("src-1").textContent.replace(/^\n/, "")
   },
   {
